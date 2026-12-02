@@ -498,6 +498,37 @@ def granary_source(auth, with_auth=False, **requests_kwargs):
                        did=auth.key.id(), **requests_kwargs)
 
 
+def check_token(auth, failures_to):
+    """Checks that a auth entity's token(s) are still valid.
+
+    Right now, only supports Bluesky OAuth sessions. Their refresh tokens expire, so
+    check them before starting tasks that use them. If expired, log out and redirect
+    the user to log in again interactively.
+
+    Args:
+      auth (oauth_dropins.models.BaseAuth): no-op if it's not a
+        :class:`BlueskyAuth`
+      failures_to (str): URL path to redirect to if the session has expired
+
+    Raises:
+      werkzeug.exceptions.HTTPException: if the session has expired
+
+    """
+    if not isinstance(auth, BlueskyAuth):
+        return
+
+    try:
+        granary_source(auth, with_auth=True).client.com.atproto.server.getSession()
+    except BaseException as e:
+        code, _ = util.interpret_http_exception(e)
+        if code != '401':
+            raise
+        logger.info(f"{auth.key_id()}'s Bluesky session has expired, logging out")
+        oauth_dropins.logout(auth)
+        flash(f'Your Bluesky login for {auth.user_display_name()} has expired. Please log in again.')
+        raise Found(location=failures_to)
+
+
 def user_id(auth):
     """Returns the Bridgy Fed user id for a given auth entity.
 
@@ -753,6 +784,9 @@ def review(from_auth, to_auth):
     if not migration.state:
         migration.state = State.review_followers
         new_task = True
+
+    if new_task:
+        check_token(from_auth, '/from')
 
     migration.put()
 
@@ -1417,6 +1451,10 @@ def migrate_post(from_auth, to_auth):
     elif migration.to != to_auth.key:
         return redirect(url('/to', from_auth))
 
+    if migration.state <= State.migrate_follows:
+        check_token(from_auth, '/from')
+        check_token(to_auth, url('/to', from_auth))
+
     migration.plc_code = request.values.get('plc_code')
     if migration.plc_code:
         migration.put()
@@ -1625,7 +1663,10 @@ def migrate_follows(migration, to_auth, to_user):
         except BaseException as e:
             logger.warning(f'Failed: {e}')
             code, _ = util.interpret_http_exception(e)
-            if not code:
+            if code == '401':
+                migration.put()
+                error(f"{to_auth.key_id()}'s session has expired", status=299)
+            elif not code:
                 migration.put()
                 raise
 

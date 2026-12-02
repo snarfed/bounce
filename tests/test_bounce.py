@@ -38,6 +38,7 @@ from requests import HTTPError
 from requests_oauth2client import (
   DPoPKey,
   DPoPToken,
+  InvalidGrant,
   TokenSerializer,
   OAuth2AccessTokenAuth,
   OAuth2Client,
@@ -81,6 +82,14 @@ from bounce import (
 
 DPOP_TOKEN = DPoPToken(access_token='towkin', _dpop_key=DPoPKey.generate())
 DPOP_TOKEN_STR = TokenSerializer().dumps(DPOP_TOKEN)
+EXPIRED_DPOP_TOKEN_STR = TokenSerializer().dumps(DPoPToken(
+    access_token='towkin', refresh_token='reefresh', expires_at=NOW,
+    _dpop_key=DPoPKey.generate()))
+SESSION_EXPIRED = InvalidGrant(
+    requests_response({'error': 'invalid_grant'}, status=400), client=None,
+    error='invalid_grant', description='Session expired')
+OAUTH_CLIENT = OAuth2Client(token_endpoint='https://un/used', client_id='unused',
+                            client_secret='unused')
 
 DID_DOC = {
     'id': 'did:plc:alice',
@@ -646,11 +655,14 @@ class="logo" title="Bluesky" />
             get_flashed_messages())
         self.assertIsNone(Migration.get_by_id('@alice@in.st atproto'))
 
+    @patch('oauth_dropins.bluesky.oauth_client_for_pds', return_value=OAUTH_CLIENT)
     @patch.object(tasks_client, 'create_task')
-    @patch.object(util.session, 'get', return_value=requests_response(
-        ALICE_AP_ACTOR, content_type=as2.CONTENT_TYPE))
+    @patch.object(util.session, 'get', return_value=requests_response({
+        'did': 'did:plc:alice',
+        'handle': 'al.ice',
+    }))
     def test_review_to_account_ignore_ineligible_for_bridging(
-            self, mock_get, mock_create_task):
+            self, mock_get, mock_create_task, _):
         with self.client.session_transaction() as sess:
             from_auth = self.make_bluesky(sess)
             to_auth = self.make_mastodon(sess)
@@ -697,10 +709,17 @@ class="logo" title="Bluesky" />
         self.assertEqual(f'/migrate?from={from_auth.urlsafe().decode()}&to={to_auth.urlsafe().decode()}',
                          resp.headers['Location'])
 
+    @patch('oauth_dropins.bluesky.oauth_client_for_pds', return_value=OAUTH_CLIENT)
     @patch.object(tasks_client, 'create_task')
-    @patch.object(util.session, 'get', return_value=requests_response(
-        ALICE_AP_ACTOR, content_type=as2.CONTENT_TYPE))
-    def test_review_starts_task(self, mock_get, mock_create_task):
+    @patch.object(util.session, 'get', side_effect=[
+        requests_response(ALICE_AP_ACTOR, content_type=as2.CONTENT_TYPE),
+        requests_response(ALICE_WEBFINGER),
+        requests_response({  # getSession
+            'did': 'did:plc:alice',
+            'handle': 'al.ice',
+        }),
+    ])
+    def test_review_starts_task(self, mock_get, mock_create_task, _):
         self.make_bot_users()
         with self.client.session_transaction() as sess:
             from_auth = self.make_bluesky(sess)
@@ -715,13 +734,42 @@ class="logo" title="Bluesky" />
         self.assertEqual(State.review_followers, migration.state)
         self.assert_task(mock_create_task, 'review', from_=from_auth, to=to_auth)
 
+    @patch('oauth_dropins.bluesky.oauth_client_for_pds', return_value=OAUTH_CLIENT)
+    @patch.object(OAuth2Client, 'refresh_token', side_effect=[SESSION_EXPIRED])
+    @patch.object(tasks_client, 'create_task')
+    def test_review_bluesky_session_expired(self, mock_create_task, _, __):
+        self.make_bot_users()
+        with self.client.session_transaction() as sess:
+            from_auth = self.make_bluesky(sess, dpop_token=EXPIRED_DPOP_TOKEN_STR)
+            to_auth = self.make_mastodon(sess)
+
+        with ndb.context.Context(bridgy_fed_ndb).use():
+            ActivityPub(id='http://in.st/users/alice').put()
+
+        resp = self.get('/review', from_auth, to_auth)
+        self.assertEqual(302, resp.status_code)
+        self.assertEqual('/from', resp.headers['Location'])
+        self.assertEqual(
+            ['Your Bluesky login for al.ice has expired. Please log in again.'],
+            get_flashed_messages())
+
+        mock_create_task.assert_not_called()
+        self.assertIsNone(
+            Migration.get_by_id('did:plc:alice activitypub', use_cache=False).state)
+        self.assertEqual([('MastodonAuth', '@alice@in.st')],
+                         session[LOGINS_SESSION_KEY])
+
+    @patch('oauth_dropins.bluesky.oauth_client_for_pds', return_value=OAUTH_CLIENT)
     @patch.object(tasks_client, 'create_task')
     @patch.object(util.session, 'get', side_effect=[
         requests_response(ALICE_AP_ACTOR, content_type=as2.CONTENT_TYPE),
         requests_response(ALICE_WEBFINGER),
-        requests_response(ALICE_WEBFINGER),
+        requests_response({  # getSession
+            'did': 'did:plc:alice',
+            'handle': 'al.ice',
+        }),
     ])
-    def test_review_with_stale_migration_starts_task(self, mock_get, mock_create_task):
+    def test_review_with_stale_migration_starts_task(self, mock_get, mock_create_task, _):
         self.make_bot_users()
         with self.client.session_transaction() as sess:
             from_auth = self.make_bluesky(sess)
@@ -1599,8 +1647,13 @@ When you migrate  @alice@in.st to  Bluesky  ...
         resp = self.post('/migrate', from_auth, to_auth)
         self.assertEqual(404, resp.status_code)
 
+    @patch('oauth_dropins.bluesky.oauth_client_for_pds', return_value=OAUTH_CLIENT)
     @patch.object(tasks_client, 'create_task')
-    def test_migrate_starts_task(self, mock_create_task):
+    @patch.object(util.session, 'get', return_value=requests_response({
+        'did': 'did:plc:alice',
+        'handle': 'al.ice',
+    }))
+    def test_migrate_starts_task(self, mock_get, mock_create_task, _):
         with self.client.session_transaction() as sess:
             from_auth = self.make_bluesky(sess)
             to_auth = self.make_mastodon(sess)
@@ -1617,6 +1670,34 @@ When you migrate  @alice@in.st to  Bluesky  ...
         migration = migration.key.get()
         self.assertEqual(State.migrate_follows, migration.state)
         self.assertEqual('kowd', migration.plc_code)
+
+        self.assertEqual(
+            'https://some.pds.bsky.network/xrpc/com.atproto.server.getSession',
+            mock_get.call_args.args[0])
+
+    @patch('oauth_dropins.bluesky.oauth_client_for_pds', return_value=OAUTH_CLIENT)
+    @patch.object(OAuth2Client, 'refresh_token', side_effect=[SESSION_EXPIRED])
+    @patch.object(tasks_client, 'create_task')
+    def test_migrate_bluesky_session_expired(self, mock_create_task, _, __):
+        with self.client.session_transaction() as sess:
+            from_auth = self.make_mastodon(sess)
+            to_auth = self.make_bluesky(sess, dpop_token=EXPIRED_DPOP_TOKEN_STR)
+
+        migration = Migration.get_or_insert(from_auth.get(), to_auth.get(),
+                                            state=State.review_done)
+
+        resp = self.post('/migrate', from_auth, to_auth)
+        self.assertEqual(302, resp.status_code)
+        self.assertEqual(f'/to?from={from_auth.urlsafe().decode()}',
+                         resp.headers['Location'])
+        self.assertEqual(
+            ['Your Bluesky login for al.ice has expired. Please log in again.'],
+            get_flashed_messages())
+
+        mock_create_task.assert_not_called()
+        self.assertEqual(State.review_done, migration.key.get().state)
+        self.assertEqual([('MastodonAuth', '@alice@in.st')],
+                         session[LOGINS_SESSION_KEY])
 
     @patch.object(tasks_client, 'create_task')
     def test_migrate_with_stale_migration_starts_task(self, mock_create_task):
@@ -1724,6 +1805,33 @@ When you migrate  @alice@in.st to  Bluesky  ...
                 status='dormant',
                 reason='bounce',
             )], Follower.query().fetch(), ignore=['created', 'updated'])
+
+    @patch('oauth_dropins.bluesky.oauth_client_for_pds', return_value=OAUTH_CLIENT)
+    @patch.object(OAuth2Client, 'refresh_token', side_effect=[SESSION_EXPIRED])
+    def test_migrate_task_follows_bluesky_session_expired(self, _, __):
+        self.make_bot_users()
+
+        with self.client.session_transaction() as sess:
+            from_auth = self.make_mastodon(sess, login=False)
+            to_auth = self.make_bluesky(sess, login=False,
+                                        dpop_token=EXPIRED_DPOP_TOKEN_STR)
+
+        with ndb.context.Context(bridgy_fed_ndb).use():
+            ActivityPub(id='http://in.st/users/alice').put()
+            ATProto(id='did:plc:alice').put()
+
+        migration = Migration(id='@alice@in.st atproto', from_=from_auth, to=to_auth,
+                              to_follow=['did:bob', 'did:eve'],
+                              state=State.migrate_follows,
+                              ).put()
+
+        resp = self.post('/queue/migrate', from_auth, to_auth)
+        self.assertEqual(299, resp.status_code)
+
+        migration = migration.get()
+        self.assertEqual(State.migrate_follows, migration.state)
+        self.assertEqual(['did:bob', 'did:eve'], migration.to_follow)
+        self.assertEqual([], migration.followed)
 
     @patch('oauth_dropins.bluesky.oauth_client_for_pds',
            return_value=OAuth2Client(token_endpoint='https://un/used',
