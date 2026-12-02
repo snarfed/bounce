@@ -1254,7 +1254,7 @@ def bluesky_create_account(from_auth):
     except HTTPError as e:
         msg = str(e)
         if (e.response is not None
-                and common.content_type(e.response) == 'application/json'):
+                and util.content_type(e.response) == 'application/json'):
             # https://atproto.com/specs/xrpc#error-responses
             msg = e.response.json().get('message') or e.response.json().get('error')
         flash(f'Error from {util.domain_from_link(pds)}: {msg}')
