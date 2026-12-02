@@ -1725,6 +1725,40 @@ When you migrate  @alice@in.st to  Bluesky  ...
                 reason='bounce',
             )], Follower.query().fetch(), ignore=['created', 'updated'])
 
+    @patch('oauth_dropins.bluesky.oauth_client_for_pds',
+           return_value=OAuth2Client(token_endpoint='https://un/used',
+                                     client_id='unused', client_secret='unused'))
+    @patch.object(util.session, 'post', side_effect=[
+        requests_response({
+            'uri': 'at://did:plc:alice/app.bsky.graph.follow/123',
+            'cid': 'abcdefgh',
+        }),
+        ValueError('foo'),
+    ])
+    def test_migrate_task_follows_exception_keeps_remaining_to_follow(self, _, __):
+        self.make_bot_users()
+
+        with self.client.session_transaction() as sess:
+            from_auth = self.make_mastodon(sess, login=False)
+            to_auth = self.make_bluesky(sess, login=False)
+
+        with ndb.context.Context(bridgy_fed_ndb).use():
+            ActivityPub(id='http://in.st/users/alice').put()
+            ATProto(id='did:plc:alice').put()
+
+        migration = Migration(id='@alice@in.st atproto', from_=from_auth, to=to_auth,
+                              to_follow=['did:bob', 'did:eve', 'did:frank'],
+                              state=State.migrate_follows,
+                              ).put()
+
+        resp = self.post('/queue/migrate', from_auth, to_auth)
+        self.assertEqual(500, resp.status_code)
+
+        migration = migration.get()
+        self.assertEqual(State.migrate_follows, migration.state)
+        self.assertEqual(['did:bob'], migration.followed)
+        self.assertEqual(['did:eve', 'did:frank'], migration.to_follow)
+
     @patch.object(tasks_client, 'create_task')
     @patch.object(util.session, 'post', side_effect=[
         # createRecord for two follows

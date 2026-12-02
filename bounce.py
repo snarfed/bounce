@@ -1604,11 +1604,9 @@ def migrate_follows(migration, to_auth, to_user):
         ``to`` side
     """
     logger.info(f'Creating follows for {to_auth.key_id()}')
-    to_follow = migration.to_follow
-    migration.to_follow = []
     source = granary_source(to_auth, with_auth=True, **TASK_REQUESTS_KWARGS)
 
-    for user_id in to_follow:
+    for user_id in list(migration.to_follow):
         logger.info(f'Following {user_id}')
         try:
             # Use the granary source to create the follow
@@ -1619,14 +1617,13 @@ def migrate_follows(migration, to_auth, to_user):
             })
             if result.error_plain:
                 logger.warning(f'Failed: {result.error_plain}')
-                migration.to_follow.append(user_id)
                 continue
 
+            migration.to_follow.remove(user_id)
             migration.followed.append(user_id)
 
         except BaseException as e:
             logger.warning(f'Failed: {e}')
-            migration.to_follow.append(user_id)
             code, _ = util.interpret_http_exception(e)
             if not code:
                 migration.put()
