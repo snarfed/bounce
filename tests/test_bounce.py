@@ -21,7 +21,6 @@ from arroba.tests.test_xrpc_repo import (
     SNARFED2_HEAD,
     SNARFED2_RECORDS,
 )
-from Crypto.PublicKey import RSA
 from flask import get_flashed_messages, session
 from google.api_core.exceptions import PermissionDenied
 from google.cloud import ndb, storage
