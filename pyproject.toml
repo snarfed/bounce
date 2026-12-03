@@ -23,7 +23,6 @@ app = [
     'dag-json',
     'flask-gae-static',
     'granary[bluesky,farcaster,nostr,rss]',
-    'httpsig',
     'lexrpc[flask]',
     'mf2util',
     'oauth-dropins[bluesky,indieauth]',
@@ -78,7 +77,6 @@ carbox =            { editable = true, path = "../carbox" }
 dag-json =          { editable = true, path = "../dag-json" }
 flask-gae-static =  { editable = true, path = "../flask-gae-static" }
 granary =           { editable = true, path = "../granary" }
-httpsig =           { editable = true, path = "../httpsig" }
 lexrpc =            { editable = true, path = "../lexrpc" }
 mf2util =           { editable = true, path = "../mf2util" }
 oauth-dropins =     { editable = true, path = "../oauth-dropins" }
