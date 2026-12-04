@@ -164,6 +164,8 @@ app.json.compact = False
 app.config.from_pyfile(Path(__file__).parent / 'config.py')
 app.url_map.converters['regex'] = flask_util.RegexConverter
 app.before_request(canonicalize_domain(DOMAIN, from_domains=[APPSPOT_DOMAIN]))
+# CSRF protection
+app.before_request(flask_util.block_cross_origin(report_only=True))
 app.after_request(flask_util.default_modern_headers)
 app.post(flask_util.CSP_REPORT_PATH)(flask_util.csp_report)
 app.register_error_handler(Exception, flask_util.handle_exception)
