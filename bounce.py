@@ -408,7 +408,7 @@ def require_accounts(from_params, to_params=None, logged_in=True, failures_to=No
 
             from_auth = load(from_params)
             if logged_in and (not from_auth or from_auth.key not in logins):
-                logger.warning(f'not logged in for {from_params}: {request.values}')
+                logger.warning(f'not logged in for {from_params}: {util.redact(request.values)}')
                 raise Found(location='/')
 
             if check_bridged and is_bridged_copy(from_auth):
@@ -422,7 +422,7 @@ def require_accounts(from_params, to_params=None, logged_in=True, failures_to=No
             to_auth = None
             if to_params:
                 if not (to_auth := load(to_params)):
-                    logger.warning(f'not logged in for {to_params}: {request.values}')
+                    logger.warning(f'not logged in for {to_params}: {util.redact(request.values)}')
                     raise Found(location='/')
 
                 from_proto = AUTH_TO_PROTOCOL[from_auth.__class__]
@@ -1438,7 +1438,7 @@ def migrate_post(from_auth, to_auth):
     Post body args:
       plc_code (str, optional)
     """
-    logger.info(f'Params: {list(request.values.items())}')
+    logger.info(f'Params: {util.redact(request.values)}')
     logger.info(f'Migrating {from_auth.key.id()} to {to_auth.key.id()}')
 
     migration = Migration.get(from_auth, to_auth)
