@@ -8,8 +8,11 @@ from webutil import appengine_config, appengine_info, util
 
 SESSION_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True
-# Not strict because we flash messages after cross-site redirects for OAuth,
-# which strict blocks.
+# __Host- prefix stops sibling subdomains from setting this cookie
+# https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes
+SESSION_COOKIE_NAME = '__Host-session'
+# Not strict because OAuth callbacks are cross-site redirects, and they read and
+# write logins and flash messages in the session, which strict blocks.
 SESSION_COOKIE_SAMESITE = 'Lax'
 CACHE_THRESHOLD = 3000
 

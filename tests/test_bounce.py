@@ -393,6 +393,11 @@ class BounceTest(TestCase, Asserts):
         self.assertEqual('/', resp.headers['Location'])
         self.assertNotIn(LOGINS_SESSION_KEY, session)
 
+        cookie = self.client.get_cookie('__Host-session')
+        self.assertTrue(cookie.secure)
+        self.assertEqual('/', cookie.path)
+        self.assertTrue(cookie.origin_only)
+
     def test_admin_activity(self):
         # just check that we don't crash
         got = self.client.get('/admin/activity')
