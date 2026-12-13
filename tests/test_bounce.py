@@ -127,6 +127,7 @@ ALICE_AP_ACTOR = {
     'type': 'Person',
     'id': 'http://in.st/users/alice',
     'image': 'http://in.st/@alice/pic',
+    'inbox': 'http://in.st/users/alice/inbox',
 }
 ALICE_WEBFINGER = {
     'subject': '@alice@in.st',
@@ -340,12 +341,30 @@ class BounceTest(TestCase, Asserts):
             params['from'] = from_.urlsafe().decode()
         if to := params.pop('to', None):
             params['to'] = to.urlsafe().decode()
+        params = {k: json_dumps(v, sort_keys=True) if isinstance(v, dict) else v
+                  for k, v in params.items()}
 
-        kwargs = calls[0][1]
-        self.assertEqual(f'projects/{app}/locations/{TASKS_LOCATION}/queues/{queue}',
-                         kwargs['parent'])
-        self.assertEqual(urlencode(sorted(params.items())).encode(),
-                         kwargs['task']['app_engine_http_request']['body'])
+        expected = (f'projects/{app}/locations/{TASKS_LOCATION}/queues/{queue}',
+                    urlencode(sorted(params.items())).encode())
+        self.assertIn(expected, [
+            (kwargs['parent'], kwargs['task']['app_engine_http_request']['body'])
+            for _, kwargs in calls])
+
+    def assert_bot_follow_back(self, mock_create_task, user_id, url):
+        with ndb.context.Context(bridgy_fed_ndb).use():
+            bot_key = ndb.Key(Web, 'bsky.brid.gy').urlsafe()
+
+        id = f'https://bsky.brid.gy/#follow-back-{user_id}-{NOW.isoformat()}'
+        self.assert_task(
+            mock_create_task, 'send', only=False, app='bridgy-federated',
+            id=id, url=url, source_protocol='web', protocol='activitypub',
+            user=bot_key, our_as1={
+                'objectType': 'activity',
+                'verb': 'follow',
+                'id': id,
+                'actor': 'bsky.brid.gy',
+                'object': user_id,
+            })
 
     def test_front_page(self):
         got = self.client.get('/')
@@ -2296,6 +2315,8 @@ When you migrate  @alice@in.st to  Bluesky  ...
         self.assert_task(
             mock_create_task, 'receive', only=False, app='bridgy-federated',
             obj_id='http://in.st/users/alice', authed_as='http://in.st/users/alice')
+        self.assert_bot_follow_back(mock_create_task, 'http://in.st/users/alice',
+                                    'http://in.st/users/alice/inbox')
 
     @patch.object(tasks_client, 'create_task')
     @patch.object(ATProto, 'create_for')
@@ -2378,6 +2399,9 @@ When you migrate  @alice@in.st to  Bluesky  ...
                 'target': 'http://in.st/users/alice',
                 'to': ['https://www.w3.org/ns/activitystreams#Public'],
         }, util.json_loads(params[b'as2'][0]))
+        self.assert_bot_follow_back(mock_create_task, 'http://in.st/users/alice',
+                                    'http://in.st/users/alice/inbox')
+
     @patch.object(tasks_client, 'create_task')
     @patch.object(ATProto, 'create_for')
     def test_migrate_out_bluesky_to_mastodon_to_user_has_external_id(
@@ -2418,6 +2442,8 @@ When you migrate  @alice@in.st to  Bluesky  ...
                              to_user.copies)
 
         mock_create_for.assert_called_with(to_user)
+        self.assert_bot_follow_back(mock_create_task, 'http://in.st/users/alice',
+                                    'http://in.st/users/alice/inbox')
 
     @patch.object(util.session, 'get', side_effect=[
         # listBlobs
