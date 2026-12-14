@@ -54,10 +54,10 @@ app = [
     'multiformats>=0.3.1',
     'pyjwt>=2.14.0',
     'python-dateutil>=2.8.1',
-    'pytz>=2026.2',
     'requests>=2.22',
     'requests-http-signature>=2.0.0',
     'tldextract>=5.3.1',
+    'tzdata>=2026.6',
     'ujson>=6.0.0',
     'websockets>=16.0',
     'werkzeug>=3.0.0',
@@ -93,9 +93,11 @@ extend_exclude = ['docs', 'bridgy_fed/docs', 'bridgy_fed/tests']
 
 [tool.deptry.per_rule_ignores]
 # these deps aren't imported directly but we still need them: gunicorn (WSGI
-# server), lxml (webutil.appengine_config's BeautifulSoup parser), ujson
+# server), lxml (webutil.appengine_config's BeautifulSoup parser), tzdata
+# (zoneinfo's fallback when the OS has no tz database), ujson
 DEP002 = [
     'gunicorn',
     'lxml',
+    'tzdata',
     'ujson',
 ]

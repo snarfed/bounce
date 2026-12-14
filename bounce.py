@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import sys
 from urllib.parse import urlencode, urljoin
+from zoneinfo import ZoneInfo
 
 from arroba import xrpc_repo
 from arroba.datastore_storage import AtpRemoteBlob, AtpRepo, DatastoreStorage, MemcacheSequences
@@ -37,7 +38,6 @@ import oauth_dropins.pixelfed
 from oauth_dropins.pixelfed import PixelfedAuth
 import oauth_dropins.threads
 from oauth_dropins.threads import ThreadsAuth
-import pytz
 from requests import HTTPError, RequestException
 from werkzeug.middleware.proxy_fix import ProxyFix
 from webutil.appengine_info import DEBUG, LOCAL_SERVER
@@ -1880,7 +1880,7 @@ def admin_activity():
         recent_logins=recent_logins,
         migration_counts=migration_counts,
         recent_migrations=recent_migrations,
-        pytz=pytz,
+        ZoneInfo=ZoneInfo,
     )
 
 

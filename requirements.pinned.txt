@@ -94,6 +94,7 @@ soupsieve==2.9.2
 tldextract==5.3.1
 typing-extensions==4.16.0
 typing-validation==1.2.12
+tzdata==2026.6
 ujson==6.1.0
 uritemplate==4.2.0
 urllib3==2.8.0
