@@ -22,7 +22,7 @@
 <div class="row big">
 <p>Migrate {{ from_label }} to {{ to_label }}
 {% if to_auth.pds_url and util.domain_from_link(to_auth.pds_url) not in MAIN_PDS_DOMAINS %}
-  on {{ util.pretty_link(to_auth.pds_url)|safe }}{% endif %}?
+  on {{ util.pretty_link(to_auth.pds_url) }}{% endif %}?
 </div>
 
 <div class="row" style="text-align: left">

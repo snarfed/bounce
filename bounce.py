@@ -13,7 +13,12 @@ from urllib.parse import urlencode, urljoin
 from zoneinfo import ZoneInfo
 
 from arroba import xrpc_repo
-from arroba.datastore_storage import AtpRemoteBlob, AtpRepo, DatastoreStorage, MemcacheSequences
+from arroba.datastore_storage import (
+  AtpRemoteBlob,
+  AtpRepo,
+  DatastoreStorage,
+  MemcacheSequences,
+)
 import arroba.server
 import flask
 from flask import Flask, redirect, render_template, request
@@ -28,6 +33,7 @@ from granary.mastodon import Mastodon
 from granary.pixelfed import Pixelfed
 import humanize
 import lexrpc
+from markupsafe import Markup
 import oauth_dropins
 import oauth_dropins.bluesky
 from oauth_dropins.bluesky import BlueskyAuth
@@ -716,7 +722,8 @@ def choose_to(from_auth):
     atproto_protocol_only_url = url('/review', from_auth,
                                     BlueskyAuth(id=PROTOCOL_ONLY_ID))
 
-    state = f'<input type="hidden" name="state" value="{from_auth.key.urlsafe().decode()}" />'
+    state = Markup('<input type="hidden" name="state" value="{}" />').format(
+        from_auth.key.urlsafe().decode())
     if from_proto != ATProto:
         vars['bluesky_button'] = oauth_dropins.bluesky.Start.button_html(
             '/oauth/bluesky/start/to',
@@ -1120,7 +1127,7 @@ def bluesky_new_pds_post(from_auth):
     pds = get_required_param('pds')
 
     if util.domain_or_parent_in(pds, MAIN_PDS_DOMAINS):
-        flash(f"Sorry, we can't yet migrate to {util.domain_from_link(pds)}; it <a href=\"https://docs.bsky.app/blog/incoming-migration\">only allows accounts that it originally created</a>.", escape=False)
+        flash(Markup("Sorry, we can't yet migrate to {}; it <a href=\"https://docs.bsky.app/blog/incoming-migration\">only allows accounts that it originally created</a>.").format(util.domain_from_link(pds)))
         return redirect(url('/bluesky-new-pds', from_auth))
 
     client = lexrpc.Client(pds, requests_session=util.session)
@@ -1338,7 +1345,7 @@ def confirm(from_auth, to_auth):
             _, body = util.interpret_http_exception(e)
             try:
                 if json_loads(body).get('error') == 'AuthFactorTokenRequired':
-                    flash("Sorry, we don't support Bluesky accounts with 2FA enabled yet. <a href='https://github.com/snarfed/bounce/issues/54'>Details here.</a> Feel free to disable 2FA on your account and try again!", escape=False)
+                    flash(Markup("Sorry, we don't support Bluesky accounts with 2FA enabled yet. <a href='https://github.com/snarfed/bounce/issues/54'>Details here.</a> Feel free to disable 2FA on your account and try again!"))
                     return redirect(url('/bluesky-password', from_auth, to_auth))
             except ValueError:
                 pass

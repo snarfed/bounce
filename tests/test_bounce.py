@@ -27,6 +27,7 @@ from google.cloud import ndb, storage
 from granary import as2
 from granary.source import html_to_text
 import jwt
+from markupsafe import Markup
 import oauth_dropins
 from oauth_dropins.bluesky import BlueskyAuth
 from oauth_dropins.mastodon import MastodonApp, MastodonAuth
@@ -515,6 +516,19 @@ class="logo" title="Bluesky" />
         self.assertEqual(503, resp.status_code)
         self.assertIn('planned maintenance', resp.get_data(as_text=True))
 
+    def test_flashed_messages(self):
+        with self.client.session_transaction() as sess:
+            sess['_flashes'] = [
+                ('message', Markup('<a href="http://x/">y</a>')),
+                ('message', 'a <b> c'),
+            ]
+
+        body = self.client.get('/docs').get_data(as_text=True)
+        self.assert_multiline_in("""\
+<p class="message shadow"><a href="http://x/">y</a></p>
+<p class="message shadow">a &lt;b&gt; c</p>
+""", body, ignore_blanks=True)
+
     def test_to(self):
         with self.client.session_transaction() as sess:
             self.make_bluesky(sess)
@@ -533,6 +547,7 @@ class="logo" title="Bluesky" />
         self.assertNotIn("""\
 <img src="http://in.st/@alice/pic" class="profile">
 <span style="unicode-bidi: isolate">@alice@in.st</span>""", body)
+        self.assertIn(f'<input type="hidden" name="state" value="{auth.urlsafe().decode()}" /><input name="handle" type="text"', body)
 
     def test_to_did_web(self):
         with self.client.session_transaction() as sess:
@@ -562,7 +577,7 @@ class="logo" title="Bluesky" />
         self.assertEqual(302, resp.status_code)
         self.assertEqual('/from', resp.headers['Location'])
         self.assertEqual(
-            ["al.ice is a bridged copy of another account, so it can't be migrated."],
+            ["al.ice is a bridged copy of another account, so it can&#39;t be migrated."],
             get_flashed_messages())
         self.assertEqual([('MastodonAuth', '@bob@in.st')],
                          session[LOGINS_SESSION_KEY])
@@ -611,7 +626,7 @@ class="logo" title="Bluesky" />
         self.assertEqual(302, resp.status_code)
         self.assertEqual('/from', resp.headers['Location'])
         self.assertEqual(
-            ["al.ice is a bridged copy of another account, so it can't be migrated."],
+            ["al.ice is a bridged copy of another account, so it can&#39;t be migrated."],
             get_flashed_messages())
         self.assertEqual([('MastodonAuth', '@bob@in.st')],
                          session[LOGINS_SESSION_KEY])
@@ -633,7 +648,7 @@ class="logo" title="Bluesky" />
         self.assertEqual(f'/to?from={from_auth.urlsafe().decode()}',
                          resp.headers['Location'])
         self.assertEqual(
-            ["ba.wb is a bridged copy of another account, so you can't migrate to it."],
+            ["ba.wb is a bridged copy of another account, so you can&#39;t migrate to it."],
             get_flashed_messages())
         self.assertEqual([('MastodonAuth', '@alice@in.st')],
                          session[LOGINS_SESSION_KEY])
@@ -654,7 +669,7 @@ class="logo" title="Bluesky" />
         self.assertEqual(f'/to?from={from_auth.urlsafe().decode()}',
                          resp.headers['Location'])
         self.assertEqual(
-            ["al.ice is a bridged copy of another account, so you can't migrate to it."],
+            ["al.ice is a bridged copy of another account, so you can&#39;t migrate to it."],
             get_flashed_messages())
         self.assertIsNone(Migration.get_by_id('@alice@in.st atproto'))
 
@@ -674,7 +689,7 @@ class="logo" title="Bluesky" />
         self.assertEqual(f'/to?from={from_auth.urlsafe().decode()}',
                          resp.headers['Location'])
         self.assertEqual(
-            ["al.ice is a bridged copy of another account, so you can't migrate to it."],
+            ["al.ice is a bridged copy of another account, so you can&#39;t migrate to it."],
             get_flashed_messages())
         self.assertIsNone(Migration.get_by_id('@alice@in.st atproto'))
 
@@ -3075,7 +3090,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         self.assertEqual(302, resp.status_code)
         self.assertEqual(f'/to?from={from_auth.urlsafe().decode()}',
                          resp.headers['Location'])
-        self.assertEqual(["Couldn't create a new Bluesky account: Nope, user http://in.st/users/alice is already on atproto as external id did:plc:other"],
+        self.assertEqual(["Couldn&#39;t create a new Bluesky account: Nope, user http://in.st/users/alice is already on atproto as external id did:plc:other"],
                          get_flashed_messages())
         mock_post.assert_not_called()
 
@@ -3102,7 +3117,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
 
         resp = self.post('/activitypub-profile-moved', from_auth, to_auth)
         self.assertEqual(200, resp.status_code)
-        self.assertIn("doesn't show that you've started the profile move",
+        self.assertIn("doesn&#39;t show that you&#39;ve started the profile move",
                       get_flashed_messages()[0])
 
     @patch.object(util.session, 'get', side_effect=[
@@ -3125,7 +3140,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
 
         resp = self.post('/activitypub-profile-moved', from_auth, to_auth)
         self.assertEqual(200, resp.status_code)
-        self.assertIn("Couldn't fetch your profile", get_flashed_messages()[0])
+        self.assertIn("Couldn&#39;t fetch your profile", get_flashed_messages()[0])
 
     def test_bluesky_oauth_client_metadata(self):
         self._test_bluesky_oauth_client_metadata()
