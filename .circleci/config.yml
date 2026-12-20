@@ -15,7 +15,10 @@ jobs:
       - checkout
 
       - restore_cache:
-          key: venv-1-{{ .Branch }}
+          keys:
+            - venv-2-{{ .Branch }}-{{ checksum "requirements.txt" }}-{{ checksum "requirements.pinned.txt" }}
+            - venv-2-{{ .Branch }}-
+            - venv-2-
 
       - run:
           name: Base dependencies
@@ -79,9 +82,12 @@ jobs:
       #       fi
 
       - save_cache:
-          key: venv-1-{{ .Branch }}
+          key: venv-2-{{ .Branch }}-{{ checksum "requirements.txt" }}-{{ checksum "requirements.pinned.txt" }}
           paths:
-            - /home/circleci/.pyenv
+            # only cache pip downloads, not installed packages in ~/.pyenv. cimg/python
+            # has its own packages there, and restoring a cache on top of a newer image
+            # mixes files from different versions of the same package.
+            - /home/circleci/.cache/pip
             # Ideally we'd cache these, but they need root, and the cimg/python
             # Docker image's default user is circleci :/
             # https://github.com/cypress-io/circleci-orb/issues/269
