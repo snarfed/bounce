@@ -17,7 +17,6 @@ Pull requests are welcome! First, fork and clone this repo. Then, install the [G
 
 
 ```sh
-gcloud config set project bounce-migrate
 python3 -m venv local
 source local/bin/activate
 pip install -r requirements.txt
@@ -52,7 +51,13 @@ pip install -e <path to granary>
 To deploy to the production instance on App Engine - if @snarfed has added you as an owner - run:
 
 ```sh
-gcloud -q beta app deploy --no-cache --project bounce-migrate *.yaml
+gcloud -q beta app deploy --no-cache --project bridgy-federated app.yaml
+```
+
+...then delete all old versions. App Engine Standard versions with automatic scaling keep serving at `VERSION-dot-bounce-dot-bridgy-federated.uc.r.appspot.com`, so old versions with known vulnerabilities would stay reachable.
+
+```sh
+gcloud app versions list --project bridgy-federated --service=bounce --filter='traffic_split=0' --format='value(id)' | xargs gcloud -q app versions delete --project bridgy-federated --service=bounce
 ```
 
 
@@ -62,9 +67,11 @@ Bounce's current architecture and deployment is a bit unusual. It's an App Engin
 
 Bounce originally ran in its own project, `bounce-migrate`, but I never managed to get it access to Bridgy Fed's memcache. That was tolerable for a while - I used Bridgy Fed's `/admin/memcache-evict` endpoint to manually evict stale cached datastore entities there when I modified them in Bounce - but [eventually we needed to switch ATProto sequence number allocation to memcache](https://github.com/snarfed/arroba/issues/69), which meant Bounce _needed_access.
 
-One awkward part of this is that Bounce still uses the datastore, task queues, etc in the old `bounce-migrate` project. The code is set up to point there.
+One awkward part of this is that Bounce still uses the old `bounce-migrate` project's datastore for some of its models, and Bridgy Fed's datastore for others. The code is set up to point to each. Its task queues are in `bridgy-federated`, and it doesn't use a VPC connector.
 
-Another awkward part is that Bounce now runs as the `bridgy-federated` App Engine service account, `bridgy-federated@appspot.gserviceaccount.com`. I had to give that account access to Datastore, Tasks, etc in `bounce-migrate`'s IAM.
+Another awkward part is that Bounce now runs as the `bridgy-federated` App Engine service account, `bridgy-federated@appspot.gserviceaccount.com`. I had to give that account access to Datastore in `bounce-migrate`'s IAM.
+
+The old App Engine app in `bounce-migrate` is disabled. Its service account, `bounce-migrate@appspot.gserviceaccount.com`, is only used for manual debugging, with access to Datastore in both projects, Cloud Tasks in `bridgy-federated`, and the `bridgy-federated.appspot.com` storage bucket.
 
 
 Shared VPC (historical only)
