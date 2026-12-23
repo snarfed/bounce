@@ -19,7 +19,7 @@ app = [
     # our own packages, used at head via the editable local checkouts in
     # [tool.uv.sources]; the deploy-time git refs are in requirements.txt
     'arroba[datastore,flask]',
-    'brevity @ git+https://github.com/snarfed/brevity.git@new-tlds',
+    'brevity',
     'dag-json',
     'flask-gae-static',
     'granary[bluesky,farcaster,nostr,rss]',
