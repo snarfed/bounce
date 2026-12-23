@@ -2806,7 +2806,10 @@ When you migrate  @alice@in.st to  Bluesky  ...
 
         mock_post.assert_called_once_with(
             'https://pds.net/xrpc/com.atproto.temp.requestPhoneVerification',
-            json={'phoneNumber': '+15551234567'}, data=None, headers=ANY)
+            json={'phoneNumber': '+15551234567'}, data=None, headers={
+                'Content-Type': 'application/json',
+                'User-Agent': bounce.USER_AGENT,
+            })
 
     @patch.object(util.session, 'post',
                   return_value=requests_response({}, status=400))

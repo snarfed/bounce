@@ -32,7 +32,7 @@ from granary.bluesky import Bluesky
 from granary.mastodon import Mastodon
 from granary.pixelfed import Pixelfed
 import humanize
-import lexrpc
+import lexrpc.client
 from markupsafe import Markup
 import oauth_dropins
 import oauth_dropins.bluesky
@@ -150,6 +150,7 @@ CLOUD_STORAGE_BASE_URL = 'https://storage.googleapis.com/'
 
 USER_AGENT = 'Bounce (https://bounce.anew.social/)'
 util.set_user_agent(USER_AGENT)
+lexrpc.client.set_user_agent(USER_AGENT)
 
 DOMAIN = 'bounce.anew.social'
 APPSPOT_DOMAIN = 'bounce-migrate.appspot.com'
