@@ -110,6 +110,9 @@ FOLLOWERS_PREVIEW_LEN = 20
 # https://atproto.com/specs/permission
 BLUESKY_OAUTH_SCOPE = 'atproto repo:app.bsky.graph.follow?action=create'
 
+# last time our Mastodon and Pixelfed OAuth redirect URIs changed
+OAUTH_EXPIRE_APPS_BEFORE = datetime(2026, 12, 25, 18, 1)  # UTC
+
 AUTH_TO_PROTOCOL = {
     BlueskyAuth: ATProto,
     IndieAuth: Web,
@@ -1901,6 +1904,7 @@ class MastodonStart(FlashErrors, oauth_dropins.mastodon.Start):
         '/oauth/mastodon/finish/from',
         '/oauth/mastodon/finish/to',
     )
+    EXPIRE_APPS_BEFORE = OAUTH_EXPIRE_APPS_BEFORE
     ON_ERROR_REDIRECT_TO = '/from'
 
     def app_name(self):
@@ -1921,6 +1925,7 @@ class PixelfedStart(FlashErrors, oauth_dropins.pixelfed.Start):
         '/oauth/pixelfed/finish/from',
         '/oauth/pixelfed/finish/to',
     )
+    EXPIRE_APPS_BEFORE = OAUTH_EXPIRE_APPS_BEFORE
     ON_ERROR_REDIRECT_TO = '/from'
 
     def app_name(self):
