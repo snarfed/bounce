@@ -203,6 +203,14 @@ else:
     atproto.init(MemcacheSequences)
 
 
+def bridgy_fed_context():
+    """Returns an ndb context manager for Bridgy Fed's datastore.
+
+    Uses Bridgy Fed's memcache, so that our writes evict its cached entities.
+    """
+    return ndb.context.Context(bridgy_fed_ndb, **common.NDB_CONTEXT_KWARGS).use()
+
+
 #
 # models
 #
@@ -450,7 +458,7 @@ def require_accounts(from_params, to_params=None, logged_in=True, failures_to=No
                     # check if we're migrating a bridged Bluesky account itself to a
                     # new PDS. note that this requires the auth entity key id to be
                     # the same as the Bridgy Fed user id for to_proto!
-                    with ndb.context.Context(bridgy_fed_ndb).use():
+                    with bridgy_fed_context():
                         from_bridged_id = from_user.id_as(to_proto)
                     if from_bridged_id != to_auth.key.id():
                         logger.warning(f'not logged in for {to_auth.key}')
@@ -569,7 +577,7 @@ def get_user(auth):
     if auth.key.id() == PROTOCOL_ONLY_ID:
         return proto(id=PROTOCOL_ONLY_ID)
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         return proto.get_or_create(user_id(auth), allow_opt_out=True)
 
 
@@ -593,7 +601,7 @@ def is_bridged_copy(auth):
     if not (id := user_id(auth)):
         return False
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         # eg an ActivityPub actor on bsky.brid.gy
         if util.is_web(id) and Protocol.for_bridgy_subdomain(id):
             return True
@@ -618,7 +626,7 @@ def new_to_handle(from_user, to_user, to_auth):
     """
     to_proto = to_user.__class__
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         handle = from_user.handle_as(to_proto)
 
     if to_proto.LABEL == 'atproto' and handle and handle.endswith(domains.SUPERDOMAIN):
@@ -647,7 +655,7 @@ def new_from_handle(to_user, from_user, to_auth):
         return ids.translate_handle(handle=new_to_handle(from_user, to_user, to_auth),
                                     from_=ATProto, to=from_user)
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         return to_user.handle_as(from_user.__class__)
 
 
@@ -885,7 +893,7 @@ def review_followers(migration, from_auth):
 
     source = granary_source(from_auth, with_auth=True, **TASK_REQUESTS_KWARGS)
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         bot_user_ids = common.bot_user_ids()
     followers = [f for f in source.get_followers()
                  if f.get('id') and f['id'] not in bot_user_ids]
@@ -905,7 +913,7 @@ def review_followers(migration, from_auth):
 
     if from_proto.HAS_COPIES:
         follower_counts = []
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             for proto in PROTOCOLS:
                 if proto != from_proto:
                     count = proto.query(proto.copies.uri.IN(ids)).count()
@@ -943,7 +951,7 @@ def review_follows(migration, from_auth, to_auth):
 
     source = granary_source(from_auth, with_auth=True, **TASK_REQUESTS_KWARGS)
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         bot_user_ids = common.bot_user_ids()
     follows = [f for f in source.get_follows() if f.get('id') not in bot_user_ids]
 
@@ -967,7 +975,7 @@ def review_follows(migration, from_auth, to_auth):
     to_follow_ids = []  # str user ids, in to_proto
     follow_counts = []  # (str protocol class, count)
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         if from_proto.HAS_COPIES:
             ids = list(chain(*ids_by_proto.values()))
             for proto in PROTOCOLS:
@@ -1047,7 +1055,7 @@ def analyze_review(migration, from_auth):
     # generate previews of individual follower and following users (BF Users)
     followers_preview = []
     follows_preview = []
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         for raw, preview in (
                 (migration.review['followers_preview_raw'], followers_preview),
                 (migration.review['follows_preview_raw'], follows_preview),
@@ -1153,7 +1161,7 @@ def bluesky_new_pds_post(from_auth):
         handle_domain = '.' + handle_domain
 
     from_user = get_user(from_auth)
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         at_handle = from_user.handle_as(ATProto)
     show_handle = not at_handle or at_handle.endswith(domains.SUPERDOMAIN)
 
@@ -1247,7 +1255,7 @@ def bluesky_create_account(from_auth):
 
     if not from_user.is_enabled(ATProto, explicit=True):
         try:
-            with ndb.context.Context(bridgy_fed_ndb).use():
+            with bridgy_fed_context():
                 from_user.enable_protocol(ATProto)
         except common.ErrorButDoNotRetryTask as e:
             msg = str(e)
@@ -1257,7 +1265,7 @@ def bluesky_create_account(from_auth):
             return redirect(url('/to', from_auth))
 
     try:
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             resp = ATProto.create_account_for_migrate_out(
                 from_user, pds=pds, handle=handle,
                 email=get_required_param('email'),
@@ -1278,7 +1286,7 @@ def bluesky_create_account(from_auth):
 
     # extract and store tokens from createAccount response
     did = from_user.get_copy(ATProto)
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         user_json = {
             '$type': 'app.bsky.actor.defs#profileViewDetailed',
             'did': did,
@@ -1324,7 +1332,7 @@ def confirm(from_auth, to_auth):
     from_user = get_user(from_auth)
     if from_user.is_enabled(to_proto):
         try:
-            with ndb.context.Context(bridgy_fed_ndb).use():
+            with bridgy_fed_context():
                 to_proto.check_can_migrate_out(from_user, to_user.key.id())
         except NeedsAlias:
             return redirect(url('/set-alsoKnownAs', from_auth, to_auth))
@@ -1364,7 +1372,7 @@ def confirm(from_auth, to_auth):
         from_auth.put()
 
     vars = template_vars()
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         vars['to_user_bridged_handle'] = new_from_handle(to_user, from_user, to_auth)
 
     return render_template(
@@ -1386,7 +1394,7 @@ def set_alsoKnownAs(from_auth, to_auth):
         error(f'{to_auth.key.id()} is not ActivityPub')
 
     from_user = get_user(from_auth)
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         from_ap_handle = from_user.handle_as(ActivityPub)
 
     settings_url = urljoin(to_auth.instance(), SETTINGS_PATH_ALIAS[to_auth.__class__])
@@ -1409,7 +1417,7 @@ def disable_bridging_get(from_auth, to_auth):
     from_proto = AUTH_TO_PROTOCOL[from_auth.__class__]
     to_user = get_user(to_auth)
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         follower_count = models.Follower.query(
             models.Follower.to == to_user.key,
             models.Follower.from_ >= ndb.Key(from_proto, chr(0)),
@@ -1435,7 +1443,7 @@ def disable_bridging_post(from_auth, to_auth):
     from_proto = AUTH_TO_PROTOCOL[from_auth.__class__]
     to_user = get_user(to_auth)
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         # TODO? for #50
         # to_user.delete(from_proto)
         to_user.disable_protocol(from_proto)
@@ -1539,7 +1547,7 @@ def activitypub_profile_moved(from_auth, to_auth):
         return redirect(url('/migrate', from_auth, to_auth))
 
     from_user = get_user(from_auth)
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         from_user.reload_profile()
 
     moved_to = from_user.obj.as2.get('movedTo') if from_user.obj else None
@@ -1595,7 +1603,7 @@ def migrate_task(from_auth, to_auth):
     to_user = get_user(to_auth)
 
     # override spam filters
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         for user in from_user, to_user:
             if user.manual_opt_out is not False:
                 user.manual_opt_out = False
@@ -1685,7 +1693,7 @@ def migrate_follows(migration, to_auth, to_user):
                 raise
 
     logger.info(f'Creating {len(migration.dormant_follows)} dormant Followers')
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         for followee in migration.dormant_follows:
             followee = ndb.Key(followee.kind(), followee.id())
             models.Follower.get_or_create(from_=to_user, to=followee,
@@ -1722,7 +1730,7 @@ def migrate_in(migration, from_auth, from_user, to_user):
         repo_car = resp.content
 
         logger.info(f'Importing repo from {from_auth.pds_url}')
-        with ndb.context.Context(bridgy_fed_ndb).use(), \
+        with bridgy_fed_context(), \
              app.test_request_context('/migrate', headers={
                  'Authorization': f'Bearer {os.environ["REPO_TOKEN"]}',
              }):
@@ -1734,7 +1742,7 @@ def migrate_in(migration, from_auth, from_user, to_user):
             'pds_client': old_pds_client,
         }
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         from_user.migrate_in(to_user, from_user.key.id(), **migrate_in_kwargs)
 
 
@@ -1764,7 +1772,7 @@ def migrate_in_blobs(from_auth):
     client = storage.Client()
     bucket = client.bucket(CLOUD_STORAGE_BUCKET)
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         for cid in source.client.com.atproto.sync.listBlobs(did=did)['cids']:
             logger.info(f'importing {cid}')
             path = f'atproto-blobs/{cid}'
@@ -1803,7 +1811,7 @@ def migrate_out(migration, from_user, to_auth, to_user):
     if to_existing_account:
         logger.info('Migrating to existing native account, skipping migrate_out')
     else:
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             to_proto = to_user.__class__
             if from_user.is_enabled(to_proto):
                 kwargs = {}
@@ -1828,12 +1836,12 @@ def migrate_out(migration, from_user, to_auth, to_user):
         # TODO: will probably need to change for migrating from non-ATProto (ie
         # non-portable-identity) protocols
         logger.info(f'Setting {to_user.key.id()} {from_proto.LABEL} copy to {from_user.key.id()}')
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             to_user.add('copies', models.Target(protocol=from_proto.LABEL,
                                                 uri=from_user.key.id()))
             to_user.put()
 
-    with ndb.context.Context(bridgy_fed_ndb).use():
+    with bridgy_fed_context():
         to_user.enable_protocol(from_proto)
         from_proto.bot_maybe_follow_back(to_user)
 
@@ -1850,7 +1858,7 @@ def migrate_out_blobs(from_user, to_auth):
     """
     if (isinstance(to_auth, BlueskyAuth) and to_auth.user_json
             and json_loads(to_auth.user_json).get('protocolOnly')):
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ATProto.migrate_out_blobs(from_user, to_auth)
 
 

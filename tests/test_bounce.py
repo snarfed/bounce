@@ -75,7 +75,7 @@ from bounce import (
     CLOUD_STORAGE_BASE_URL,
     CLOUD_STORAGE_BUCKET,
     PROTOCOL_ONLY_ID,
-    bridgy_fed_ndb,
+    bridgy_fed_context,
     Migration,
     State,
 )
@@ -255,7 +255,7 @@ class BounceTest(TestCase, Asserts):
 
     @staticmethod
     def make_bot_users():
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             for subdomain in 'ap', 'bsky', 'fed':
                 bot = Web(id=f'{subdomain}{common.SUPERDOMAIN}',
                           ap_subdomain=subdomain, keypairs=global_user.keypairs)
@@ -352,7 +352,7 @@ class BounceTest(TestCase, Asserts):
             for _, kwargs in calls])
 
     def assert_bot_follow_back(self, mock_create_task, user_id, url):
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             bot_key = ndb.Key(Web, 'bsky.brid.gy').urlsafe()
 
         id = f'https://bsky.brid.gy/#follow-back-{user_id}-{NOW.isoformat()}'
@@ -500,7 +500,7 @@ class="logo" title="Bluesky" />
             self.make_bluesky(sess)
             self.make_mastodon(sess, name='bob')
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -579,7 +579,7 @@ class="logo" title="Bluesky" />
             from_auth = self.make_bluesky(sess)
             self.make_mastodon(sess, name='bob')
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -598,7 +598,7 @@ class="logo" title="Bluesky" />
             from_auth = self.make_mastodon(sess)
             self.make_bluesky(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/bob',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -628,7 +628,7 @@ class="logo" title="Bluesky" />
             from_auth = self.make_bluesky(sess)
             to_auth = self.make_mastodon(sess, name='bob')
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -649,7 +649,7 @@ class="logo" title="Bluesky" />
             to_auth = self.make_bluesky(sess, did='did:plc:bob',
                                         user_json={'handle': 'ba.wb'})
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/bob',
                         copies=[Target(protocol='atproto', uri='did:plc:bob')],
                         ).put()
@@ -670,7 +670,7 @@ class="logo" title="Bluesky" />
             from_auth = self.make_mastodon(sess)
             to_auth = self.make_bluesky(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -690,7 +690,7 @@ class="logo" title="Bluesky" />
             from_auth = self.make_mastodon(sess)
             to_auth = self.make_bluesky(sess, login=False)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -716,7 +716,7 @@ class="logo" title="Bluesky" />
             from_auth = self.make_bluesky(sess)
             to_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             obj = Object(id='profile', as2={'displayName': 'alice'})
             ActivityPub(id='http://in.st/users/alice', obj_key=obj.put()).put()
 
@@ -792,7 +792,7 @@ class="logo" title="Bluesky" />
             from_auth = self.make_bluesky(sess, dpop_token=EXPIRED_DPOP_TOKEN_STR)
             to_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice').put()
 
         resp = self.get('/review', from_auth, to_auth)
@@ -874,7 +874,7 @@ When you migrate  @alice@in.st to  al.ice ...
             from_auth = self.make_bluesky(sess)
             to_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice').put()
 
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
@@ -913,7 +913,7 @@ When you migrate  al.ice to  @alice@in.st ...
             orig_to_auth = self.make_mastodon(sess)
             new_to_auth = self.make_mastodon(sess, name='bob')
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/bob').put()
 
         orig_migration = Migration.get_or_insert(
@@ -1065,7 +1065,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             'acct': 'bsky.brid.gy@bsky.brid.gy',
         }
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://oth.er/users/alan', enabled_protocols=['atproto'],
                 copies=[Target(protocol='atproto', uri='did:plc:alan')]).put()
 
@@ -1170,7 +1170,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             requests_response(BOB_BSKY_PROFILE),
         ] + list(extra_gets)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Web(id='e.ve', enabled_protocols=['atproto'],
                 copies=[Target(protocol='atproto', uri='did:plc:eve')]).put()
             # allow to accounts bridged elsewhere, just not to from protocol
@@ -1243,7 +1243,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             }),
         ]
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ATProto(id='did:plc:alice', enabled_protocols=['activitypub']).put()
             ActivityPub(id='http://in.st/users/alice').put()
             obj_key = Object(id='bob', as2={'preferredUsername': 'bawb'}).put()
@@ -1375,7 +1375,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
                                 state=State.review_done)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Object(id='did:plc:alice', raw=DID_DOC).put()
             ATProto(id='did:plc:alice').put()
             ActivityPub(id='http://in.st/users/alice').put()
@@ -1404,7 +1404,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
                                 state=State.review_done)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Object(id='did:plc:alice', raw=DID_DOC).put()
             ATProto(id='did:plc:alice').put()
             ActivityPub(id='http://in.st/users/alice').put()
@@ -1421,7 +1421,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
                                 state=State.review_done)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         enabled_protocols=['atproto']).put()
 
@@ -1440,7 +1440,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
                                 state=State.review_done)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Object(id='did:plc:alice', raw=DID_DOC).put()
             ActivityPub(id='http://in.st/users/alice', enabled_protocols=['atproto'],
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
@@ -1460,7 +1460,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
                                 state=State.review_done)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Object(id='did:plc:alice', raw=DID_DOC).put()
             ATProto(id='did:plc:alice', enabled_protocols=['activitypub']).put()
             obj_key = Object(id='profile', as2={'displayName': 'alice'}).put()
@@ -1489,7 +1489,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
                                 state=State.review_done)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Object(id='did:plc:alice', raw=DID_DOC).put()
             ATProto(id='did:plc:alice').put()
             ActivityPub(id='http://in.st/users/alice').put()
@@ -1514,7 +1514,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
                                 state=State.review_done)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Object(id='did:plc:alice', raw=DID_DOC).put()
             ATProto(id='did:plc:alice').put()
             ActivityPub(id='http://in.st/users/alice').put()
@@ -1548,7 +1548,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
                                 state=State.review_done)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Object(id='did:plc:alice', raw=DID_DOC).put()
             ATProto(id='did:plc:alice').put()
             ActivityPub(id='http://in.st/users/alice').put()
@@ -1581,7 +1581,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
                                 state=State.review_done)
 
         self.make_bot_users()
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             profile = Object(id='at://did:profile', bsky=ALICE_BSKY_PROFILE['value'])
             ATProto(id='did:plc:alice', enabled_protocols=['activitypub'],
                     obj_key=profile.put()).put()
@@ -1611,7 +1611,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             to_auth = self.make_mastodon(sess)
 
         self.make_bot_users()
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Object(id='did:plc:alice', raw=DID_DOC).put()
             profile = Object(id='at://did:plc:alice/app.bsky.actor.profile/self',
                              bsky=ALICE_BSKY_PROFILE['value'])
@@ -1642,7 +1642,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             from_auth = self.make_bluesky(sess)
             to_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice').put()
 
         Migration.get_or_insert(from_auth.get(), to_auth.get(),
@@ -1797,7 +1797,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             from_auth = self.make_mastodon(sess, login=False)
             to_auth = self.make_bluesky(sess, login=False)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             from_key = ActivityPub(id='http://in.st/users/alice').put()
             # ok if the Bluesky user is already bridged back
             obj_key = Object(id='at://did:plc:alice/app.bsky.actor.profile/self',
@@ -1816,7 +1816,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         self.assertEqual(200, resp.status_code)
         self.assertEqual('OK', resp.get_data(as_text=True))
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             self.assertEqual(False, from_key.get().manual_opt_out)
             self.assertEqual(False, to_key.get().manual_opt_out)
 
@@ -1847,7 +1847,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         self.assertEqual([], migration.to_follow)
         self.assertEqual([], migration.dormant_follows)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             self.assert_entities_equal([Follower(
                 from_=ATProto(id='did:plc:alice').key,
                 to=ActivityPub(id='http://other/bob').key,
@@ -1865,7 +1865,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             to_auth = self.make_bluesky(sess, login=False,
                                         dpop_token=EXPIRED_DPOP_TOKEN_STR)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice').put()
             ATProto(id='did:plc:alice').put()
 
@@ -1899,7 +1899,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             from_auth = self.make_mastodon(sess, login=False)
             to_auth = self.make_bluesky(sess, login=False)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice').put()
             ATProto(id='did:plc:alice').put()
 
@@ -1992,7 +1992,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
                                             'handle': 'alice.new.pds.com',
                                         })
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             from_key = ActivityPub(
                 id='http://in.st/users/alice',
                 copies=[Target(protocol='atproto', uri='did:plc:alice')],
@@ -2108,7 +2108,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
                                             'handle': 'alice.new.pds.com',
                                         })
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             from_key = ActivityPub(id='http://in.st/users/alice',
                                    copies=[Target(protocol='atproto',
                                                   uri='did:plc:alice')],
@@ -2129,7 +2129,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         self.assertEqual(200, resp.status_code)
         self.assertEqual('OK', resp.get_data(as_text=True))
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             self.assertEqual(False, from_key.get().manual_opt_out)
             self.assertEqual(False, to_key.get().manual_opt_out)
 
@@ -2183,7 +2183,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         self.assertEqual([], migration.to_follow)
 
         # our repo should be deactivated and user's bridging should be disabled
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             self.assertEqual(DEACTIVATED,
                              arroba.server.storage.load_repo('did:plc:alice').status)
             user = from_key.get()
@@ -2244,7 +2244,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         self.assertEqual(200, resp.status_code)
         self.assertEqual('OK', resp.get_data(as_text=True))
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             # check the repo import
             repo = server.storage.load_repo(SNARFED2_DID)
             self.assertIsNotNone(repo)
@@ -2360,7 +2360,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             from_auth = self.make_bluesky(sess, login=False).get()
             to_auth = self.make_mastodon(sess, login=False).get()
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             Object(id='did:plc:alice', raw=DID_DOC).put()
             from_profile = Object(id='at://did:plc:alice/app.bsky.actor.profile/self',
                                   bsky=ALICE_BSKY_PROFILE['value'])
@@ -2392,7 +2392,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with app.test_request_context('/'):
             bounce.migrate_out(migration, from_user, to_auth, to_user)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             to_user = to_user.key.get()
             self.assertEqual(['atproto'], to_user.enabled_protocols)
             self.assertEqual([Target(protocol='atproto', uri='did:plc:alice')],
@@ -2438,7 +2438,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             from_auth = self.make_bluesky(sess, login=False).get()
             to_auth = self.make_mastodon(sess, login=False).get()
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             from_user = ATProto(id='did:plc:alice')
             from_user.put()
 
@@ -2461,7 +2461,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with app.test_request_context('/'):
             bounce.migrate_out(migration, from_user, to_auth, to_user)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             to_user = to_user.key.get()
             self.assertEqual(['atproto'], to_user.enabled_protocols)
             self.assertEqual([Target(protocol='atproto', uri='did:plc:alice')],
@@ -2493,7 +2493,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             return f'{CLOUD_STORAGE_BASE_URL}{CLOUD_STORAGE_BUCKET}/atproto-blobs/{cid}'
 
         # def00000 already exists
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             def00000 = AtpRemoteBlob(id=gcs_url('def00000'), cid='def00000', size=123)
             def00000.put()
 
@@ -2511,7 +2511,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         mock_ghi.make_public.assert_called_with()
 
         # check blobs in datastore
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             self.assert_entities_equal([
                 AtpRemoteBlob(id=gcs_url('abc00000'), cid='abc00000',
                               mime_type='foo/bar', size=17),
@@ -2553,7 +2553,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             to_auth_entity = to_auth.get()
 
         did = 'did:plc:alice'
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             from_user = ActivityPub(id='http://in.st/users/alice',
                                     copies=[Target(protocol='atproto', uri=did)],
                                     enabled_protocols=['atproto']).put().get()
@@ -2598,7 +2598,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             from_auth = self.make_bluesky(sess, login=False)
             to_auth = self.make_mastodon(sess, login=False)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             from_user = ATProto(id='did:plc:alice').put().get()
             to_user = ActivityPub(id='http://in.st/users/alice').put().get()
 
@@ -2612,7 +2612,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             from_auth = self.make_bluesky(sess)
             to_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             to_user = ActivityPub(id='http://in.st/users/alice',
                                   enabled_protocols=['atproto']).put()
             Follower(from_=ATProto(id='did:plc:bob').key, to=to_user).put()
@@ -2637,7 +2637,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
             from_auth = self.make_bluesky(sess)
             to_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             to_profile = Object(
                 id='http://in.st/users/alice', as2={'displayName': 'alice'},
                 copies=[Target(protocol='atproto', uri='at://did:plc:existing/app.bsky.actor.profile/self')],
@@ -2650,6 +2650,8 @@ When you migrate  @alice@in.st to  Bluesky  ...
                 obj_key=to_profile)
             to_user.put()
             activitypub.instance_actor()
+            # populate Bridgy Fed's memcache
+            self.assertEqual(['atproto'], to_user.key.get().enabled_protocols)
 
         mock_create_task.reset_mock()
 
@@ -2658,7 +2660,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         self.assertEqual('okay', resp.get_data(as_text=True))
         mock_confirm.assert_called_once_with()
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             to_user = to_user.key.get()
             self.assertEqual([], to_user.enabled_protocols)
 
@@ -2698,7 +2700,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration(id='@alice@in.st atproto', from_=from_auth, to=to_auth,
                   state=State.migrate_done).put()
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice').put()
 
         resp = self.post('/activitypub-profile-moved', from_auth, to_auth)
@@ -2745,7 +2747,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with self.client.session_transaction() as sess:
             from_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -2770,7 +2772,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with self.client.session_transaction() as sess:
             from_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -2845,7 +2847,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with self.client.session_transaction() as sess:
             from_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -2906,7 +2908,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with self.client.session_transaction() as sess:
             from_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -2966,7 +2968,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with self.client.session_transaction() as sess:
             from_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -3016,7 +3018,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with self.client.session_transaction() as sess:
             from_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             alice_key = ActivityPub(id='http://in.st/users/alice').put()
 
         migration_key = Migration(id='@alice@in.st atproto', from_=from_auth,
@@ -3057,7 +3059,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with self.client.session_transaction() as sess:
             from_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice',
                         copies=[Target(protocol='atproto', uri='did:plc:alice')],
                         ).put()
@@ -3083,7 +3085,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         with self.client.session_transaction() as sess:
             from_auth = self.make_mastodon(sess)
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             actor = Object(id='http://in.st/users/alice', as2={
                 **ALICE_AP_ACTOR,
                 'url': {
@@ -3108,7 +3110,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
                          get_flashed_messages())
         mock_post.assert_not_called()
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             self.assertEqual([], alice_key.get().enabled_protocols)
 
     @patch.object(util.session, 'get', side_effect=[
@@ -3126,7 +3128,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration(id='@alice@in.st atproto', from_=from_auth, to=to_auth,
                   state=State.migrate_done).put()
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice').put()
 
         resp = self.post('/activitypub-profile-moved', from_auth, to_auth)
@@ -3149,7 +3151,7 @@ When you migrate  @alice@in.st to  Bluesky  ...
         Migration(id='@alice@in.st atproto', from_=from_auth, to=to_auth,
                   state=State.migrate_done).put()
 
-        with ndb.context.Context(bridgy_fed_ndb).use():
+        with bridgy_fed_context():
             ActivityPub(id='http://in.st/users/alice').put()
 
         resp = self.post('/activitypub-profile-moved', from_auth, to_auth)
