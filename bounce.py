@@ -177,6 +177,7 @@ app.before_request(canonicalize_domain(DOMAIN, from_domains=[APPSPOT_DOMAIN]))
 # CSRF protection
 app.before_request(flask_util.block_cross_origin())
 app.after_request(flask_util.default_modern_headers)
+app.after_request(flask_util.no_cache_sessions)
 app.post(flask_util.CSP_REPORT_PATH)(flask_util.csp_report)
 app.register_error_handler(Exception, flask_util.handle_exception)
 app.register_error_handler(PermissionDenied, flask_util.handle_read_only_permission_denied)

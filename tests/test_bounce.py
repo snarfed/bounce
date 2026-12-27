@@ -371,6 +371,17 @@ class BounceTest(TestCase, Asserts):
         got = self.client.get('/')
         self.assert_equals(200, got.status_code)
 
+    def test_no_cache_logged_in(self):
+        resp = self.client.get('/docs')
+        self.assertEqual('public, max-age=3600', resp.headers['Cache-Control'])
+        self.assertEqual('Cookie', resp.headers['Vary'])
+
+        with self.client.session_transaction() as sess:
+            self.make_bluesky(sess)
+
+        resp = self.client.get('/docs')
+        self.assertEqual('no-store', resp.headers['Cache-Control'])
+
     def test_csp_report(self):
         got = self.client.post('/csp-report', data='{}',
                                content_type='application/reports+json')
