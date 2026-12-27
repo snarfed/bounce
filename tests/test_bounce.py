@@ -2010,7 +2010,9 @@ When you migrate  @alice@in.st to  Bluesky  ...
                               state=State.migrate_follows).put()
 
         # default ATProto handle on ap.brid.gy
-        self.assertEqual('alice.in.st.ap.brid.gy', from_key.get().handle_as(ATProto))
+        with bridgy_fed_context():
+            self.assertEqual('alice.in.st.ap.brid.gy',
+                             from_key.get().handle_as(ATProto))
 
         resp = self.post('/queue/migrate', from_auth, to_auth)
         self.assertEqual(200, resp.status_code)
