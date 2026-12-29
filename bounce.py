@@ -1606,8 +1606,7 @@ def migrate_task(from_auth, to_auth):
     with bridgy_fed_context():
         for user in from_user, to_user:
             if user.manual_opt_out is not False:
-                user.manual_opt_out = False
-                user.put()
+                user.update(manual_opt_out=False)
 
     # Process based on migration state
     if migration.state == State.migrate_follows:
@@ -1828,18 +1827,14 @@ def migrate_out(migration, from_user, to_auth, to_user):
     from_proto = from_user.__class__
     if from_proto.HAS_COPIES:
         # connect to account to from account
-        while existing := to_user.get_copy(from_proto):
-            copy = models.Target(protocol=from_proto.LABEL, uri=existing)
-            logger.warning(f'Overwriting {to_user.key.id()} {copy}')
-            to_user.remove('copies', copy)
+        if existing := to_user.get_copy(from_proto):
+            logger.warning(f'Overwriting {to_user.key.id()} {from_proto.LABEL} copy {existing}')
 
         # TODO: will probably need to change for migrating from non-ATProto (ie
         # non-portable-identity) protocols
         logger.info(f'Setting {to_user.key.id()} {from_proto.LABEL} copy to {from_user.key.id()}')
         with bridgy_fed_context():
-            to_user.add('copies', models.Target(protocol=from_proto.LABEL,
-                                                uri=from_user.key.id()))
-            to_user.put()
+            to_user.update(lambda user: user.set_copy(from_proto, from_user.key.id()))
 
     with bridgy_fed_context():
         to_user.enable_protocol(from_proto)

@@ -195,7 +195,7 @@ K256_KEY = arroba.util.new_key(seed=1234)
 # generating RSA keys is expensive, so we reuse this one
 with ndb_client.context():
     global_user = Web(id='foo.xyz')
-    global_user._maybe_generate_ap_key()
+    global_user.public_pem()
 
 
 class BounceTest(TestCase, Asserts):
@@ -1855,6 +1855,36 @@ When you migrate  @alice@in.st to  Bluesky  ...
                 reason='bounce',
             )], Follower.query().fetch(), ignore=['created', 'updated'])
 
+    @patch('bounce.get_user')
+    def test_migrate_task_keeps_other_changes_to_users(self, mock_get_user):
+        with self.client.session_transaction() as sess:
+            from_auth = self.make_bluesky(sess, login=False)
+            to_auth = self.make_mastodon(sess, login=False)
+
+        with bridgy_fed_context():
+            from_user = ATProto(id='did:plc:alice')
+            from_user.put()
+            to_user = ActivityPub(id='http://in.st/users/alice')
+            to_user.put()
+            # another request changes these users after we load them
+            for user in from_user, to_user:
+                stored = user.key.get()
+                stored.send_notifs = 'none'
+                stored.put()
+
+        Migration.get_or_insert(from_auth.get(), to_auth.get(),
+                                state=State.migrate_out_blobs)
+
+        mock_get_user.side_effect = [from_user, to_user]
+        resp = self.post('/queue/migrate', from_auth, to_auth)
+        self.assertEqual(200, resp.status_code)
+
+        with bridgy_fed_context():
+            for user in from_user, to_user:
+                stored = user.key.get()
+                self.assertEqual(False, stored.manual_opt_out)
+                self.assertEqual('none', stored.send_notifs)
+
     @patch('oauth_dropins.bluesky.oauth_client_for_pds', return_value=OAUTH_CLIENT)
     @patch.object(OAuth2Client, 'refresh_token', side_effect=[SESSION_EXPIRED])
     def test_migrate_task_follows_bluesky_session_expired(self, _, __):
@@ -2388,6 +2418,11 @@ When you migrate  @alice@in.st to  Bluesky  ...
             bob.put()
             Follower.get_or_create(from_=bob, to=from_user)
 
+            # another request changes this user while we're migrating
+            stored = to_user.key.get()
+            stored.send_notifs = 'none'
+            stored.put()
+
         migration = Migration.get_or_insert(from_auth, to_auth,
                                             state=State.migrate_out).put()
 
@@ -2399,12 +2434,14 @@ When you migrate  @alice@in.st to  Bluesky  ...
             self.assertEqual(['atproto'], to_user.enabled_protocols)
             self.assertEqual([Target(protocol='atproto', uri='did:plc:alice')],
                              to_user.copies)
+            self.assertEqual('none', to_user.send_notifs)
 
             obj_as1 = from_user.obj_key.get().as1
             self.assertEqual('http://in.st/users/alice', obj_as1['movedTo'])
             self.assertIn('http://in.st/users/alice', obj_as1['alsoKnownAs'])
 
-        mock_create_for.assert_called_with(to_user)
+        mock_create_for.assert_called_once()
+        self.assertEqual(to_user.key, mock_create_for.call_args.args[0].key)
 
         _, task_kwargs = mock_create_task.call_args_list[0]
         self.assertEqual('projects/bridgy-federated/locations/us-central1/queues/send',
